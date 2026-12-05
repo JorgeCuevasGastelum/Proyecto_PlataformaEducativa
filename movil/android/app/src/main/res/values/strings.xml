@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Plataforma Alumno</string>
+    <string name="title_activity_main">Plataforma Alumno</string>
+    <string name="package_name">mx.plataformaeducativa.alumno</string>
+    <string name="custom_url_scheme">mx.plataformaeducativa.alumno</string>
+</resources>

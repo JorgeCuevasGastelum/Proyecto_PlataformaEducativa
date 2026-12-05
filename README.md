@@ -2,15 +2,16 @@
 
 Proyecto 4 — Portal universitario de carga académica. El dominio del avance 1 (entidades, reglas de negocio, servicios y errores) se expone como un servicio REST hecho con NestJS, guarda la información en MySQL con Prisma y protege cada operación con inicio de sesión (JWT) y roles.
 
-## Las tres aplicaciones
+## Las aplicaciones
 
 | Carpeta | Qué es | Puerto | Cómo se levanta |
 |---|---|---|---|
 | raíz (`src/`) | El servicio central (avance 2) | 3000 | Este README |
 | `portal/` | El portal del alumno, en React (avance 3) | 5173 | [portal/README.md](portal/README.md) |
 | `panel/` | El panel administrativo, en Angular (avance 4) | 4200 | [panel/README.md](panel/README.md) |
+| `movil/` | La app del alumno, en Ionic React + Capacitor (avance 5) | 8100 | [movil/README.md](movil/README.md) |
 
-El portal y el panel no tienen base de datos propia: los dos usan este servicio. Primero se levanta el servicio y después la aplicación que se quiera usar.
+El portal, el panel y la app no tienen base de datos propia: todos usan este servicio. Primero se levanta el servicio y después la aplicación que se quiera usar.
 
 ## Requisitos
 
@@ -37,7 +38,7 @@ El portal y el panel no tienen base de datos propia: los dos usan este servicio.
    - `DATABASE_URL`: tu usuario, contraseña y puerto de MySQL. La base `plataforma_educativa` no hace falta crearla, la crea el paso 3.
    - `JWT_SECRET`: cualquier texto de al menos 32 caracteres. Para generar uno:
      `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`
-   - `ORIGENES_PERMITIDOS`: de dónde se va a llamar el servicio desde el navegador. Para el portal y el panel: `"http://localhost:5173,http://localhost:4200"`.
+   - `ORIGENES_PERMITIDOS`: de dónde se va a llamar el servicio desde el navegador. Para el portal, el panel y la app en el navegador: `"http://localhost:5173,http://localhost:4200,http://localhost:8100"`. La app instalada en el teléfono no lo necesita.
 
    El archivo `.env` no se sube al repositorio.
 

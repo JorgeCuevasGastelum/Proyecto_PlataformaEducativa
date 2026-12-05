@@ -1,0 +1,74 @@
+/* Colores de la app. Ionic arma el resto (botones, tonos) a partir de estas variables. */
+:root {
+  --ion-color-primary: #1f5fae;
+  --ion-color-primary-rgb: 31, 95, 174;
+  --ion-color-primary-contrast: #ffffff;
+  --ion-color-primary-contrast-rgb: 255, 255, 255;
+  --ion-color-primary-shade: #1b5499;
+  --ion-color-primary-tint: #356fb6;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ion-color-primary: #6ea8ff;
+    --ion-color-primary-rgb: 110, 168, 255;
+    --ion-color-primary-contrast: #0b1626;
+    --ion-color-primary-contrast-rgb: 11, 22, 38;
+    --ion-color-primary-shade: #6194e0;
+    --ion-color-primary-tint: #7db1ff;
+  }
+}
+
+/* Entrar */
+.entrar {
+  max-width: 420px;
+  margin: 0 auto;
+  padding-top: max(8vh, 24px);
+}
+.entrar__titulo {
+  margin: 0;
+  font-size: 1.75rem;
+  font-weight: 700;
+}
+.entrar__sub {
+  margin: 4px 0 24px;
+  color: var(--ion-color-medium);
+}
+.campo-separado {
+  margin-top: 16px;
+}
+.servidor {
+  margin-top: 32px;
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+.servidor__botones {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+/* Mensajes arriba de un formulario o una lista */
+.mensaje {
+  margin: 0 0 16px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  font-size: 0.9375rem;
+}
+.mensaje--info {
+  background: rgba(var(--ion-color-primary-rgb), 0.12);
+}
+.mensaje--error {
+  background: rgba(var(--ion-color-danger-rgb), 0.12);
+  color: var(--ion-color-danger);
+}
+
+/* Relleno de pestañas pendientes */
+.pendiente {
+  margin-top: 30vh;
+  text-align: center;
+}
+.pendiente__quien {
+  font-size: 0.8125rem;
+}
