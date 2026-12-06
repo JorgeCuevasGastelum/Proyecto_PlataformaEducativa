@@ -4,3 +4,10 @@ coverage/
 .env
 
 src/generado/
+
+# App móvil: las llaves de firma y sus contraseñas nunca van al repositorio.
+*.jks
+*.keystore
+key.properties
+*.apk
+*.aab

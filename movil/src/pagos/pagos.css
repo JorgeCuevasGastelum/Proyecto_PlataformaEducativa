@@ -1,0 +1,35 @@
+.pagos__resumen {
+  padding: 20px 20px 4px;
+}
+.pagos__etiqueta {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--ion-color-medium);
+}
+.pagos__total {
+  margin: 2px 0 8px;
+  font-size: 2rem;
+  font-weight: 800;
+  color: var(--ion-text-color);
+}
+.pagos__nota {
+  margin: 0;
+  color: var(--ion-color-medium);
+}
+
+/* Ionic le pone su propio estilo a h2 y p dentro de IonLabel; por eso los !important. */
+.pago__concepto {
+  font-weight: 700 !important;
+}
+.pago__vencido {
+  color: var(--ion-color-danger) !important;
+}
+.pago__lado {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+.pago__monto {
+  font-weight: 700;
+}

@@ -1,0 +1,58 @@
+/* Cargando, error y vacío. */
+.estado {
+  margin-top: 18vh;
+  padding: 0 24px;
+  text-align: center;
+}
+.estado__titulo {
+  margin: 0 0 6px;
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+.estado__texto {
+  margin: 0;
+  color: var(--ion-color-medium);
+}
+.estado--error .mensaje {
+  border: 1px solid var(--ion-color-danger);
+  text-align: center;
+}
+
+/* Título chico arriba de cada lista. */
+.seccion {
+  margin: 20px 20px 0;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--ion-color-medium);
+}
+.seccion + ion-list {
+  margin-top: 8px;
+}
+
+/* Las mismas etiquetas de estado del portal. */
+.etiqueta {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+.etiqueta--verde {
+  background: rgba(95, 158, 31, 0.12);
+  color: #43730f;
+}
+.etiqueta--ambar {
+  background: rgba(196, 143, 10, 0.14);
+  color: #8a6407;
+}
+.etiqueta--rojo {
+  background: rgba(214, 67, 95, 0.12);
+  color: #a8324a;
+}
+.etiqueta--azul {
+  background: rgba(31, 168, 224, 0.12);
+  color: #14708f;
+}
+.estado ion-button {
+  margin-top: 16px;
+}
