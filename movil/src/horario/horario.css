@@ -1,27 +1,44 @@
-.estado {
-  margin-top: 25vh;
-  text-align: center;
+/* Ionic le pone su propio estilo a h2 dentro de IonLabel; por eso el !important. */
+.clase__materia {
+  font-weight: 700 !important;
 }
-
-.dias {
-  margin-bottom: 8px;
-}
-
 .clase__hora {
-  min-width: 64px;
-  font-size: 1.125rem;
+  min-width: 56px;
+  font-size: 1.0625rem;
   font-weight: 700;
 }
-
-.siguiente {
-  margin: 0 0 16px;
-}
-
-.siguiente__hora {
-  font-size: 2rem;
-  font-weight: 700;
-}
-
 .clase--pasada {
   opacity: 0.5;
+}
+
+/* Los días de la semana arriba del horario. */
+.dias {
+  margin: 16px 16px 0;
+  width: auto;
+}
+/* Ionic les da un ancho mínimo a los botones; sin esto no caben los 6 días. */
+.dias ion-segment-button {
+  min-width: 0;
+  --padding-start: 0;
+  --padding-end: 0;
+}
+
+/* Hoy: la clase en curso o la siguiente, como el total de Pagos. */
+.hoy__resumen {
+  padding: 20px 20px 4px;
+}
+.hoy__etiqueta {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--ion-color-medium);
+}
+.hoy__principal {
+  margin: 2px 0 4px;
+  font-size: 1.625rem;
+  font-weight: 800;
+  line-height: 1.2;
+  color: var(--ion-text-color);
+}
+.hoy__detalle {
+  margin: 0;
 }

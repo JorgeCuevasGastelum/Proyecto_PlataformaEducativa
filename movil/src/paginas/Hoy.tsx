@@ -1,9 +1,5 @@
 import {
   IonButton,
-  IonCard,
-  IonCardContent,
-  IonCardHeader,
-  IonCardSubtitle,
   IonContent,
   IonItem,
   IonLabel,
@@ -11,12 +7,11 @@ import {
   IonPage,
   IonRefresher,
   IonRefresherContent,
-  IonSpinner,
-  IonText,
-  type RefresherEventDetail,
+  type RefresherCustomEvent,
 } from '@ionic/react';
 import { useEffect, useState } from 'react';
 import Encabezado from '../compartido/Encabezado';
+import { Cargando, MensajeError, Vacio } from '../compartido/Estados';
 import { horaDesdeMinutos } from '../compartido/formato';
 import type { RenglonDeHorario } from '../compartido/tipos';
 import { hoy, renglonesDelDia } from '../horario/dias';
@@ -36,6 +31,13 @@ function cuantoFalta(minutos: number): string {
   return `en ${horas} h ${resto} min`;
 }
 
+function buscarEnCurso(clases: RenglonDeHorario[], ahora: number): RenglonDeHorario | null {
+  for (const clase of clases) {
+    if (clase.minutoInicio <= ahora && ahora < clase.minutoFin) return clase;
+  }
+  return null;
+}
+
 function buscarSiguiente(clases: RenglonDeHorario[], ahora: number): RenglonDeHorario | null {
   for (const clase of clases) {
     if (clase.minutoInicio > ahora) return clase;
@@ -47,76 +49,87 @@ export default function Hoy() {
   const { renglones, cargando, error, recargar } = useHorario();
   const [ahora, setAhora] = useState(minutoActual);
 
+  // Cada minuto se vuelve a calcular cuál es la clase en curso y cuánto falta para la siguiente.
   useEffect(() => {
     const reloj = setInterval(() => setAhora(minutoActual()), 60000);
     return () => clearInterval(reloj);
   }, []);
 
-  async function actualizar(e: CustomEvent<RefresherEventDetail>) {
+  function actualizar(e: RefresherCustomEvent) {
     setAhora(minutoActual());
-    await recargar();
+    recargar();
     e.detail.complete();
   }
 
   const clases = renglonesDelDia(renglones, hoy());
+  const enCurso = buscarEnCurso(clases, ahora);
   const siguiente = buscarSiguiente(clases, ahora);
 
   let contenido;
-  if (cargando && renglones.length === 0) {
-    contenido = (
-      <div className="estado">
-        <IonSpinner />
-      </div>
-    );
+  if (cargando) {
+    contenido = <Cargando />;
   } else if (error) {
-    contenido = (
-      <div className="estado">
-        <p className="mensaje mensaje--error">{error}</p>
-        <IonButton onClick={recargar}>Reintentar</IonButton>
-      </div>
-    );
+    contenido = <MensajeError mensaje={error} onReintentar={recargar} />;
   } else if (clases.length === 0) {
     contenido = (
-      <div className="estado">
-        <IonText color="medium">
-          <p>Hoy no tienes clases.</p>
-        </IonText>
+      <Vacio titulo="Hoy no tienes clases" texto="Revisa tu horario para ver el resto de la semana.">
         <IonButton fill="outline" routerLink="/tabs/horario">
           Ver horario
         </IonButton>
-      </div>
+      </Vacio>
     );
   } else {
+    let resumen = (
+      <>
+        <p className="hoy__etiqueta">Por hoy</p>
+        <p className="hoy__principal">Ya terminaste</p>
+        <p className="hoy__detalle">No tienes más clases hoy.</p>
+      </>
+    );
+    if (enCurso) {
+      resumen = (
+        <>
+          <p className="hoy__etiqueta">En clase ahora</p>
+          <p className="hoy__principal">{enCurso.materiaNombre}</p>
+          <p className="hoy__detalle">
+            Termina a las {horaDesdeMinutos(enCurso.minutoFin)} · {enCurso.maestroNombre}
+          </p>
+        </>
+      );
+    } else if (siguiente) {
+      resumen = (
+        <>
+          <p className="hoy__etiqueta">Siguiente clase · {cuantoFalta(siguiente.minutoInicio - ahora)}</p>
+          <p className="hoy__principal">{siguiente.materiaNombre}</p>
+          <p className="hoy__detalle">
+            A las {horaDesdeMinutos(siguiente.minutoInicio)} · Grupo {siguiente.grupoClave} · {siguiente.maestroNombre}
+          </p>
+        </>
+      );
+    }
+
     contenido = (
       <>
-        {siguiente ? (
-          <IonCard className="siguiente" color="primary">
-            <IonCardHeader>
-              <IonCardSubtitle>Siguiente clase</IonCardSubtitle>
-            </IonCardHeader>
-            <IonCardContent>
-              <div className="siguiente__hora">{horaDesdeMinutos(siguiente.minutoInicio)}</div>
-              <p>
-                {siguiente.materiaNombre} · {cuantoFalta(siguiente.minutoInicio - ahora)} · {siguiente.maestroNombre}
-              </p>
-            </IonCardContent>
-          </IonCard>
-        ) : (
-          <p className="mensaje mensaje--info">Ya no tienes más clases hoy.</p>
-        )}
+        <div className="hoy__resumen">{resumen}</div>
 
-        <IonList>
+        <h2 className="seccion">Clases de hoy</h2>
+        <IonList inset>
           {clases.map((r) => (
             <IonItem key={`${r.minutoInicio}-${r.grupoClave}`} className={r.minutoFin <= ahora ? 'clase--pasada' : ''}>
               <div slot="start" className="clase__hora">
                 {horaDesdeMinutos(r.minutoInicio)}
               </div>
               <IonLabel>
-                <h2>{r.materiaNombre}</h2>
+                <h2 className="clase__materia">{r.materiaNombre}</h2>
                 <p>
                   Hasta las {horaDesdeMinutos(r.minutoFin)} · Grupo {r.grupoClave} · {r.maestroNombre}
                 </p>
               </IonLabel>
+              {r === enCurso && (
+                <span slot="end" className="etiqueta etiqueta--azul">
+                  Ahora
+                </span>
+              )}
             </IonItem>
           ))}
         </IonList>
@@ -127,7 +140,7 @@ export default function Hoy() {
   return (
     <IonPage>
       <Encabezado titulo="Hoy" />
-      <IonContent className="ion-padding">
+      <IonContent>
         <IonRefresher slot="fixed" onIonRefresh={actualizar}>
           <IonRefresherContent />
         </IonRefresher>

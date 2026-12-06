@@ -49,3 +49,10 @@
   background: rgba(214, 67, 95, 0.12);
   color: #a8324a;
 }
+.etiqueta--azul {
+  background: rgba(31, 168, 224, 0.12);
+  color: #14708f;
+}
+.estado ion-button {
+  margin-top: 16px;
+}
