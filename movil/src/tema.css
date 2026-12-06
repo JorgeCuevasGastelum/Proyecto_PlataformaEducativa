@@ -1,21 +1,55 @@
-/* Colores de la app. Ionic arma el resto (botones, tonos) a partir de estas variables. */
+/* Colores de la app: los mismos del portal (portal/src/index.css) para que se vea
+   de la misma familia. Ionic arma el resto (botones, tonos) a partir de estas variables. */
 :root {
-  --ion-color-primary: #1f5fae;
-  --ion-color-primary-rgb: 31, 95, 174;
+  --ion-color-primary: #1fa8e0;
+  --ion-color-primary-rgb: 31, 168, 224;
   --ion-color-primary-contrast: #ffffff;
   --ion-color-primary-contrast-rgb: 255, 255, 255;
-  --ion-color-primary-shade: #1b5499;
-  --ion-color-primary-tint: #356fb6;
+  --ion-color-primary-shade: #1b94c5;
+  --ion-color-primary-tint: #35b1e3;
+
+  --ion-color-danger: #d6435f;
+  --ion-color-danger-rgb: 214, 67, 95;
+  --ion-color-danger-shade: #bc3b54;
+  --ion-color-danger-tint: #da566f;
+
+  --ion-color-medium: #6b7f93;
+  --ion-color-medium-rgb: 107, 127, 147;
+}
+
+/* Fondo gris claro con renglones blancos y encabezado blanco con una línea, como el portal. */
+@media (prefers-color-scheme: light) {
+  :root {
+    --ion-background-color: #f4f7fa;
+    --ion-background-color-rgb: 244, 247, 250;
+    --ion-item-background: #ffffff;
+    --ion-toolbar-background: #ffffff;
+    --ion-tab-bar-background: #ffffff;
+    --ion-text-color: #33475b;
+    --ion-text-color-rgb: 51, 71, 91;
+    --ion-border-color: #dde5ed;
+  }
+}
+
+ion-header {
+  box-shadow: none !important;
+  border-bottom: 1px solid var(--ion-border-color, #dde5ed);
+}
+ion-header::after {
+  display: none;
+}
+ion-title {
+  font-weight: 700;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --ion-color-primary: #6ea8ff;
-    --ion-color-primary-rgb: 110, 168, 255;
+    --ion-color-primary: #4cc0ee;
+    --ion-color-primary-rgb: 76, 192, 238;
     --ion-color-primary-contrast: #0b1626;
     --ion-color-primary-contrast-rgb: 11, 22, 38;
-    --ion-color-primary-shade: #6194e0;
-    --ion-color-primary-tint: #7db1ff;
+    --ion-color-primary-shade: #43a9d1;
+    --ion-color-primary-tint: #5ec6f0;
   }
 }
 
