@@ -12,3 +12,16 @@
   font-size: 1.125rem;
   font-weight: 700;
 }
+
+.siguiente {
+  margin: 0 0 16px;
+}
+
+.siguiente__hora {
+  font-size: 2rem;
+  font-weight: 700;
+}
+
+.clase--pasada {
+  opacity: 0.5;
+}
