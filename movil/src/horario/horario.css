@@ -1,0 +1,14 @@
+.estado {
+  margin-top: 25vh;
+  text-align: center;
+}
+
+.dias {
+  margin-bottom: 8px;
+}
+
+.clase__hora {
+  min-width: 64px;
+  font-size: 1.125rem;
+  font-weight: 700;
+}
