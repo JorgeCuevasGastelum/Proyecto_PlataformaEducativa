@@ -9,6 +9,7 @@ import Entrar from './paginas/Entrar';
 import Horario from './paginas/Horario';
 import Hoy from './paginas/Hoy';
 import Pagos from './paginas/Pagos';
+import GestorRecordatorios from './recordatorios/GestorRecordatorios';
 import { useSesion } from './sesion/SesionContext';
 
 // Sin sesión no se ve nada más que Entrar. Esto es comodidad: quien protege
@@ -54,6 +55,7 @@ function Pestanas() {
 export default function App() {
   return (
     <IonApp>
+      <GestorRecordatorios />
       <IonReactRouter>
         <IonRouterOutlet>
           <Route path="/entrar" element={<Entrar />} />
