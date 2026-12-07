@@ -127,7 +127,7 @@ export default function Ajustes() {
             >
               <IonLabel>
                 <h2>Recordarme mis clases</h2>
-                <p>Te avisa antes de que empiece cada clase.</p>
+                <p>Un aviso antes de cada clase.</p>
               </IonLabel>
             </IonToggle>
           </IonItem>
