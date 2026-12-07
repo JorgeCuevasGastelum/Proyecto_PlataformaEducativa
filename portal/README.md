@@ -5,7 +5,7 @@ Proyecto 4 — Portal universitario de carga académica. Este avance es el porta
 ## Requisitos
 
 - Node.js 20 o más reciente, y npm
-- El servicio del avance 2 corriendo en `http://localhost:3000`, con MySQL y los datos de prueba cargados. Debe ser el de **esta misma rama** (`feat-storefront`): aquí el servicio ya trae los endpoints que usa el portal (`GET /alumnos/yo/plan` y `PATCH /alumnos/yo/pagos/:id`) y los datos de prueba nuevos.
+- El servicio del avance 2 corriendo en `http://localhost:3000`, con MySQL y los datos de prueba cargados (es el de la raíz de este mismo repositorio).
 
 ## Levantar el servicio
 
