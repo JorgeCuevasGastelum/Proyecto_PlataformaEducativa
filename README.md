@@ -1,6 +1,8 @@
 # Plataforma Educativa
 
-Proyecto 4 — Portal universitario de carga académica. El dominio del avance 1 (entidades, reglas de negocio, servicios y errores) se expone como un servicio REST hecho con NestJS, guarda la información en MySQL con Prisma y protege cada operación con inicio de sesión (JWT) y roles.
+Proyecto 4 — Portal universitario de carga académica. El dominio del avance 1 (entidades, reglas de negocio, servicios y errores) se expone como un servicio REST hecho con NestJS, guarda la información en MySQL con Prisma y protege cada operación con inicio de sesión (JWT) y roles. Encima de ese servicio hay tres aplicaciones: el portal del alumno, el panel administrativo y la app móvil.
+
+**APK de la app móvil:** https://github.com/JorgeCuevasGastelum/Proyecto_PlataformaEducativa/releases/tag/v1.0
 
 ## Las aplicaciones
 
@@ -13,11 +15,23 @@ Proyecto 4 — Portal universitario de carga académica. El dominio del avance 1
 
 El portal, el panel y la app no tienen base de datos propia: todos usan este servicio. Primero se levanta el servicio y después la aplicación que se quiera usar.
 
+## Tecnologías
+
+| Parte | Tecnologías |
+|---|---|
+| Servicio | NestJS 11, TypeScript, Prisma 7, MySQL 8, JWT (passport-jwt), class-validator, Swagger |
+| Portal | React 19, React Router, Axios, Zustand, Vite, TypeScript |
+| Panel | Angular 22, RxJS, TypeScript |
+| App móvil | Ionic React 9, Capacitor 9 (Android), `@capacitor/local-notifications`, Axios, Vite, TypeScript |
+
+El portal, el panel y la app usan los mismos tipos del dominio (`src/dominio/entidades.ts`), así que si cambia una entidad en el servicio, TypeScript marca el error en las tres.
+
 ## Requisitos
 
 - Node.js 20 o más reciente, y npm
 - MySQL Server 8 instalado y corriendo (MySQL Workbench solo es el cliente, no sustituye al servidor)
 - Un usuario de MySQL que pueda crear bases de datos (por ejemplo `root`)
+- Solo para generar el APK de la app: [Android Studio](https://developer.android.com/studio), que trae el JDK y el SDK de Android
 
 ## Levantar el servicio desde cero
 
@@ -65,6 +79,28 @@ El portal, el panel y la app no tienen base de datos propia: todos usan este ser
 
    El servicio queda en `http://localhost:3000` y la documentación en `http://localhost:3000/docs`.
 
+## Levantar el portal, el panel y la app
+
+Con el servicio corriendo, cada aplicación se levanta en su propia terminal:
+
+| Aplicación | Comandos | Se abre en | Cuenta para entrar |
+|---|---|---|---|
+| Portal del alumno | `cd portal`, `npm install`, `npm run dev` | http://localhost:5173 | lucia@alumnos.edu.mx |
+| Panel administrativo | `cd panel`, `npm install`, `npm start` | http://localhost:4200 | diana@admin.edu.mx |
+| App móvil (en el navegador) | `cd movil`, `copy .env.ejemplo .env`, `npm install`, `npm run dev` | http://localhost:8100 | lucia@alumnos.edu.mx |
+
+Las tres apuntan a `http://localhost:3000` si no se les dice otra cosa. El README de cada carpeta explica cómo cambiar esa dirección y qué pantallas tiene.
+
+## App móvil
+
+La app es para el alumno: sus clases de hoy, su horario de la semana, los avisos del período y su estado de cuenta. Además le puede **recordar sus clases** con una notificación unos minutos antes de cada una; esa es la capacidad del teléfono que usa.
+
+- **Instalarla:** descargar `PlataformaAlumno.apk` del [release v1.0](https://github.com/JorgeCuevasGastelum/Proyecto_PlataformaEducativa/releases/tag/v1.0) en un teléfono Android 8 o más reciente y abrirlo (pide permitir instalar de orígenes desconocidos).
+- **Conectarla al servicio:** el teléfono y la compu del servicio en la misma red Wi-Fi. En la pantalla Entrar se toca "Cambiar servidor" y se escribe la IP de la compu, por ejemplo `http://192.168.1.50:3000` (la IP sale con `ipconfig`).
+- **Recordatorios:** en Ajustes, "Recordarme mis clases". El permiso de notificaciones se pide en ese momento, no al abrir la app. Si el alumno no lo da, la app se lo explica y lo manda a Hoy, donde siempre ve su siguiente clase.
+
+Cómo generar el APK, las decisiones de la conexión y el detalle de los recordatorios están en [movil/README.md](movil/README.md).
+
 ## Probar desde la documentación (Swagger)
 
 1. En `/docs`, abrir `POST /auth/login` y mandar:
@@ -76,7 +112,9 @@ El portal, el panel y la app no tienen base de datos propia: todos usan este ser
 2. Copiar el `access_token` de la respuesta, darle al botón **Authorize** de arriba y pegarlo.
 3. Ya se puede probar cualquier punto de entrada con ese usuario. Para cambiar de usuario, se repite con otra cuenta.
 
-Todas las cuentas de prueba usan la contraseña `Potros2026`:
+## Cuentas de prueba
+
+Las crea el seed (`npm run prisma:seed`). Todas usan la contraseña `Potros2026`:
 
 | Rol | Correo | Para qué sirve |
 |---|---|---|
@@ -325,4 +363,6 @@ src/
   escenarios.ts                 # programa de escenarios del avance 1
 portal/                         # portal del alumno en React (avance 3)
 panel/                          # panel administrativo en Angular (avance 4)
+movil/                          # app del alumno en Ionic React + Capacitor (avance 5)
+  android/                      # proyecto nativo de Android que genera Capacitor
 ```
