@@ -1,18 +1,12 @@
-import { useEffect, useState } from 'react';
 import {
   IonBackButton,
   IonButton,
   IonButtons,
-  IonCard,
-  IonCardContent,
-  IonCardHeader,
-  IonCardTitle,
   IonContent,
   IonHeader,
   IonItem,
   IonLabel,
   IonList,
-  IonListHeader,
   IonPage,
   IonSelect,
   IonSelectOption,
@@ -20,156 +14,97 @@ import {
   IonToggle,
   IonToolbar,
 } from '@ionic/react';
-import { Capacitor } from '@capacitor/core';
+import { useEffect, useState } from 'react';
 import { servidorActual } from '../compartido/api';
-import { useSesion } from '../sesion/SesionContext';
+import '../compartido/estados.css';
+import { useHorario } from '../horario/useHorario';
 import {
+  MINUTOS_PERMITIDOS,
   cancelarRecordatorios,
-  comprobarPermisoRecordatorios,
-  enviarRecordatorioDePrueba,
-  EVENTO_ESTADO_RECORDATORIOS,
-  guardarPreferenciasRecordatorios,
-  leerPreferenciasRecordatorios,
-  leerUltimoEstadoRecordatorios,
-  MINUTOS_ANTES_PERMITIDOS,
-  publicarEstadoRecordatorios,
-  publicarPreferenciasRecordatorios,
-  solicitarPermisoRecordatorios,
-  type PreferenciasRecordatorios,
-  type ResultadoRecordatorios,
+  guardarPreferencias,
+  leerPreferencias,
+  pedirPermiso,
+  probarRecordatorio,
+  programarRecordatorios,
+  revisarPermiso,
+  type EstadoRecordatorios,
 } from '../recordatorios/servicio';
+import { useSesion } from '../sesion/SesionContext';
 
-type EstadoVisibleRecordatorios = Exclude<ResultadoRecordatorios, { estado: 'listo' }>;
-
-function estadoInicial(): EstadoVisibleRecordatorios | null {
-  if (!Capacitor.isNativePlatform()) {
-    return {
-      estado: 'no-disponible',
-      mensaje: 'Esta vista previa del navegador no puede programar notificaciones locales.',
-    };
-  }
-
-  switch (leerUltimoEstadoRecordatorios()) {
-    case 'sin-permiso':
-      return { estado: 'sin-permiso', mensaje: 'El teléfono no permite mostrar notificaciones para esta aplicación.' };
-    case 'error':
-      return { estado: 'error', mensaje: 'Hubo un problema al programar tus recordatorios.' };
-    default:
-      return null;
-  }
-}
+// Lo que se le dice al alumno cuando los recordatorios no se pueden usar, y siempre
+// con la otra forma de hacer la tarea: ver su siguiente clase en la pestaña Hoy.
+const MENSAJE: Record<string, string> = {
+  'sin-permiso':
+    'Las notificaciones están desactivadas para esta app. Para activarlas, abre los Ajustes del teléfono, busca Plataforma Alumno y permite sus notificaciones.',
+  'no-disponible': 'Los recordatorios solo funcionan en la app instalada en el teléfono.',
+  error: 'No se pudieron programar los recordatorios. Intenta de nuevo más tarde.',
+};
 
 export default function Ajustes() {
   const { usuario, salir } = useSesion();
-  const nativa = Capacitor.isNativePlatform();
-  const [preferencias, setPreferencias] = useState(leerPreferenciasRecordatorios);
-  const [estado, setEstado] = useState<EstadoVisibleRecordatorios | null>(estadoInicial);
+  const { renglones, cargando } = useHorario();
+
+  const [preferencias, setPreferencias] = useState(leerPreferencias);
+  const [problema, setProblema] = useState<EstadoRecordatorios | null>(null);
   const [ocupado, setOcupado] = useState(false);
 
-  useEffect(() => {
-    const actualizarEstado = (evento: Event) => {
-      const resultado = (evento as CustomEvent<ResultadoRecordatorios>).detail;
-      if (!resultado) return;
-      setEstado(resultado.estado === 'listo' ? null : resultado);
-      setPreferencias(leerPreferenciasRecordatorios());
-    };
+  function cambiarPreferencias(nuevas: typeof preferencias) {
+    guardarPreferencias(nuevas);
+    setPreferencias(nuevas);
+  }
 
-    window.addEventListener(EVENTO_ESTADO_RECORDATORIOS, actualizarEstado);
-    return () => window.removeEventListener(EVENTO_ESTADO_RECORDATORIOS, actualizarEstado);
+  // Al entrar a Ajustes se revisa el permiso sin preguntar: si lo quitaron desde
+  // el teléfono, se apaga el interruptor y se explica por qué.
+  useEffect(() => {
+    revisarPermiso().then((estado) => {
+      if (estado === 'no-disponible') setProblema('no-disponible');
+      if (estado === 'sin-permiso' && leerPreferencias().activo) {
+        cambiarPreferencias({ ...leerPreferencias(), activo: false });
+        setProblema('sin-permiso');
+      }
+    });
   }, []);
 
-  // Al volver a Ajustes se consulta el permiso sin abrir el diálogo de Android.
-  // El único lugar que solicita permiso es la acción de encender el interruptor.
-  useEffect(() => {
-    if (!nativa || !preferencias.activo) return;
-    let vigente = true;
-    void comprobarPermisoRecordatorios().then((resultado) => {
-      if (!vigente || resultado.estado === 'listo') return;
-      const apagadas = { ...preferencias, activo: false };
-      if (guardarPreferenciasRecordatorios(apagadas)) {
-        setPreferencias(apagadas);
-        publicarPreferenciasRecordatorios();
-      }
-      setEstado(resultado);
-      publicarEstadoRecordatorios(resultado);
-    });
-    return () => { vigente = false; };
-  }, [nativa, preferencias.activo]);
-
-  function guardarPreferencias(nuevas: PreferenciasRecordatorios) {
-    if (!guardarPreferenciasRecordatorios(nuevas)) {
-      const error: ResultadoRecordatorios = {
-        estado: 'error',
-        mensaje: 'No se pudieron guardar los ajustes de recordatorios en este dispositivo.',
-      };
-      setEstado(error);
-      publicarEstadoRecordatorios(error);
-      return false;
-    }
-    setPreferencias(nuevas);
-    publicarPreferenciasRecordatorios();
-    return true;
-  }
-
-  async function cambiarActivo(activo: boolean) {
+  async function cambiarInterruptor(prender: boolean) {
     setOcupado(true);
-    try {
-      if (activo) {
-        const permiso = await solicitarPermisoRecordatorios();
-        if (permiso.estado !== 'listo') {
-          const apagadas = { ...preferencias, activo: false };
-          if (guardarPreferenciasRecordatorios(apagadas)) {
-            setPreferencias(apagadas);
-            publicarPreferenciasRecordatorios();
-          }
-          setEstado(permiso);
-          publicarEstadoRecordatorios(permiso);
-          return;
-        }
+    setProblema(null);
 
-        if (guardarPreferencias({ ...preferencias, activo: true })) {
-          setEstado(null);
-          publicarEstadoRecordatorios({ estado: 'listo' });
-        }
-        return;
+    if (prender) {
+      let estado = await pedirPermiso();
+      if (estado === 'listo') estado = await programarRecordatorios(renglones, preferencias.minutosAntes);
+
+      if (estado === 'listo') {
+        cambiarPreferencias({ ...preferencias, activo: true });
+      } else {
+        cambiarPreferencias({ ...preferencias, activo: false });
+        setProblema(estado);
       }
+    } else {
+      cambiarPreferencias({ ...preferencias, activo: false });
+      await cancelarRecordatorios();
+    }
 
-      if (!guardarPreferencias({ ...preferencias, activo: false })) return;
-      const resultado = await cancelarRecordatorios();
-      setEstado(resultado.estado === 'listo' ? null : resultado);
-      publicarEstadoRecordatorios(resultado);
-    } finally {
-      setOcupado(false);
+    setOcupado(false);
+  }
+
+  async function cambiarMinutos(minutosAntes: number) {
+    const nuevas = { ...preferencias, minutosAntes };
+    cambiarPreferencias(nuevas);
+    if (nuevas.activo) {
+      const estado = await programarRecordatorios(renglones, minutosAntes);
+      if (estado !== 'listo') setProblema(estado);
     }
   }
 
-  function cambiarMinutos(valor: unknown) {
-    const minutosAntes = Number(valor);
-    if (!MINUTOS_ANTES_PERMITIDOS.some((opcion) => opcion === minutosAntes)) return;
-    guardarPreferencias({ ...preferencias, minutosAntes: minutosAntes as PreferenciasRecordatorios['minutosAntes'] });
+  async function probar() {
+    const estado = await probarRecordatorio();
+    setProblema(estado === 'listo' ? null : estado);
   }
 
-  async function probarRecordatorio() {
-    setOcupado(true);
-    try {
-      const resultado = await enviarRecordatorioDePrueba();
-      if (resultado.estado === 'sin-permiso') {
-        const apagadas = { ...preferencias, activo: false };
-        if (guardarPreferenciasRecordatorios(apagadas)) {
-          setPreferencias(apagadas);
-          publicarPreferenciasRecordatorios();
-        }
-      }
-      setEstado(resultado.estado === 'listo' ? null : resultado);
-      publicarEstadoRecordatorios(resultado);
-    } finally {
-      setOcupado(false);
-    }
+  function salirYCancelar() {
+    cancelarRecordatorios();
+    salir();
   }
-
-  const estadoVisible = !nativa && !estado
-    ? { estado: 'no-disponible' as const, mensaje: 'Esta vista previa del navegador no puede programar notificaciones locales.' }
-    : estado;
 
   return (
     <IonPage>
@@ -182,76 +117,55 @@ export default function Ajustes() {
         </IonToolbar>
       </IonHeader>
       <IonContent>
+        <h2 className="seccion">Recordatorios</h2>
         <IonList inset>
-          <IonListHeader>
-            <IonLabel>Recordatorios de clase</IonLabel>
-          </IonListHeader>
           <IonItem>
-            <IonLabel>
-              <h2>Recordarme mis clases</h2>
-              <p>Recibe una notificación local antes de cada clase.</p>
-            </IonLabel>
             <IonToggle
-              slot="end"
-              checked={nativa && preferencias.activo}
-              disabled={!nativa || ocupado}
-              onIonChange={(evento) => { void cambiarActivo(evento.detail.checked); }}
-              aria-label="Recordarme mis clases"
-            />
+              checked={preferencias.activo}
+              disabled={ocupado || cargando || problema === 'no-disponible'}
+              onIonChange={(e) => cambiarInterruptor(e.detail.checked)}
+            >
+              <IonLabel>
+                <h2>Recordarme mis clases</h2>
+                <p>Te avisa antes de que empiece cada clase.</p>
+              </IonLabel>
+            </IonToggle>
           </IonItem>
           <IonItem>
-            <IonLabel>Avisarme antes de clase</IonLabel>
             <IonSelect
+              label="Avisarme"
               value={preferencias.minutosAntes}
               interface="popover"
-              aria-label="Minutos antes de la clase"
-              onIonChange={(evento) => cambiarMinutos(evento.detail.value)}
+              disabled={problema === 'no-disponible'}
+              onIonChange={(e) => cambiarMinutos(e.detail.value)}
             >
-              {MINUTOS_ANTES_PERMITIDOS.map((minutos) => (
-                <IonSelectOption key={minutos} value={minutos}>{minutos} minutos</IonSelectOption>
+              {MINUTOS_PERMITIDOS.map((m) => (
+                <IonSelectOption key={m} value={m}>
+                  {m} minutos antes
+                </IonSelectOption>
               ))}
             </IonSelect>
           </IonItem>
-          {nativa && (
-            <IonItem lines="none">
-              <IonButton
-                slot="end"
-                fill="outline"
-                disabled={!preferencias.activo || ocupado}
-                onClick={() => { void probarRecordatorio(); }}
-              >
-                Probar recordatorio (5 s)
-              </IonButton>
+          {preferencias.activo && (
+            <IonItem button detail={false} onClick={probar}>
+              <IonLabel color="primary">Probar recordatorio (llega en 5 segundos)</IonLabel>
             </IonItem>
           )}
         </IonList>
 
-        {estadoVisible && (
-          <IonCard color={estadoVisible.estado === 'error' ? 'warning' : 'light'}>
-            <IonCardHeader>
-              <IonCardTitle>
-                {estadoVisible.estado === 'sin-permiso'
-                  ? 'Notificaciones desactivadas'
-                  : estadoVisible.estado === 'no-disponible'
-                    ? 'Recordatorios no disponibles aquí'
-                    : 'No se pudieron actualizar los recordatorios'}
-              </IonCardTitle>
-            </IonCardHeader>
-            <IonCardContent>
-              <p>{estadoVisible.mensaje}</p>
-              {estadoVisible.estado === 'sin-permiso' && (
-                <p>Para habilitarlos, abre Ajustes del teléfono, busca esta app y permite sus notificaciones. Después vuelve aquí y enciende el interruptor.</p>
-              )}
-              <p><strong>Plan B:</strong> abre Mi día para consultar la siguiente clase de tu horario.</p>
-              <IonButton routerLink="/tabs/hoy" fill="outline">Ir a Mi día</IonButton>
-            </IonCardContent>
-          </IonCard>
+        {problema && (
+          <div className="ion-padding">
+            <p className={problema === 'error' ? 'mensaje mensaje--error' : 'mensaje mensaje--info'}>
+              {MENSAJE[problema]} Mientras tanto, en Hoy siempre ves cuál es tu siguiente clase.
+            </p>
+            <IonButton fill="outline" routerLink="/tabs/hoy">
+              Ver mi siguiente clase
+            </IonButton>
+          </div>
         )}
 
+        <h2 className="seccion">Cuenta</h2>
         <IonList inset>
-          <IonListHeader>
-            <IonLabel>Cuenta</IonLabel>
-          </IonListHeader>
           <IonItem>
             <IonLabel>
               <p>Correo</p>
@@ -267,7 +181,7 @@ export default function Ajustes() {
         </IonList>
 
         <div className="ion-padding">
-          <IonButton expand="block" color="danger" fill="outline" onClick={salir}>
+          <IonButton expand="block" color="danger" fill="outline" onClick={salirYCancelar}>
             Salir
           </IonButton>
         </div>

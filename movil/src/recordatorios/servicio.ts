@@ -2,31 +2,20 @@ import { Capacitor } from '@capacitor/core';
 import { LocalNotifications, Weekday } from '@capacitor/local-notifications';
 import type { DiaSemana, RenglonDeHorario } from '../compartido/tipos';
 
-const CLAVE_PREFERENCIAS = 'recordatorios-preferencias';
-const CLAVE_ULTIMO_ESTADO = 'recordatorios-ultimo-estado';
-export const EVENTO_PREFERENCIAS_RECORDATORIOS = 'recordatorios-preferencias-cambiadas';
-export const EVENTO_ESTADO_RECORDATORIOS = 'recordatorios-estado-cambiado';
-export const MINUTOS_ANTES_PERMITIDOS = [10, 15, 30] as const;
+// Cómo terminó cada intento. Ajustes muestra un mensaje distinto para cada caso que no es "listo".
+export type EstadoRecordatorios = 'listo' | 'sin-permiso' | 'no-disponible' | 'error';
 
-export interface PreferenciasRecordatorios {
+export interface Preferencias {
   activo: boolean;
-  minutosAntes: (typeof MINUTOS_ANTES_PERMITIDOS)[number];
+  minutosAntes: number;
 }
 
-export type ResultadoRecordatorios =
-  | { estado: 'listo' }
-  | { estado: 'sin-permiso'; mensaje: string }
-  | { estado: 'no-disponible'; mensaje: string }
-  | { estado: 'error'; mensaje: string };
+export const MINUTOS_PERMITIDOS = [10, 15, 30];
 
-export type EstadoPersistidoRecordatorios = Exclude<ResultadoRecordatorios['estado'], 'listo'>;
+const CLAVE = 'recordatorios';
 
-const PREFERENCIAS_INICIALES: PreferenciasRecordatorios = {
-  activo: false,
-  minutosAntes: 10,
-};
-
-const DIA_A_WEEKDAY: Record<DiaSemana, Weekday> = {
+// El plugin cuenta los días de domingo = 1 a sábado = 7.
+const DIA_DEL_PLUGIN: Record<DiaSemana, Weekday> = {
   lunes: Weekday.Monday,
   martes: Weekday.Tuesday,
   miercoles: Weekday.Wednesday,
@@ -35,255 +24,110 @@ const DIA_A_WEEKDAY: Record<DiaSemana, Weekday> = {
   sabado: Weekday.Saturday,
 };
 
-function esMinutoPermitido(valor: unknown): valor is PreferenciasRecordatorios['minutosAntes'] {
-  return MINUTOS_ANTES_PERMITIDOS.includes(valor as PreferenciasRecordatorios['minutosAntes']);
+export function leerPreferencias(): Preferencias {
+  const guardadas = localStorage.getItem(CLAVE);
+  if (!guardadas) return { activo: false, minutosAntes: 10 };
+  return JSON.parse(guardadas);
 }
 
-export function leerPreferenciasRecordatorios(): PreferenciasRecordatorios {
-  try {
-    const guardadas = localStorage.getItem(CLAVE_PREFERENCIAS);
-    if (!guardadas) return { ...PREFERENCIAS_INICIALES };
+export function guardarPreferencias(preferencias: Preferencias) {
+  localStorage.setItem(CLAVE, JSON.stringify(preferencias));
+}
 
-    const valor = JSON.parse(guardadas) as Partial<PreferenciasRecordatorios>;
-    return {
-      activo: valor.activo === true,
-      minutosAntes: esMinutoPermitido(valor.minutosAntes)
-        ? valor.minutosAntes
-        : PREFERENCIAS_INICIALES.minutosAntes,
-    };
+// En el navegador (ionic serve) no hay notificaciones locales: solo en la app instalada.
+function hayNotificaciones(): boolean {
+  return Capacitor.isNativePlatform();
+}
+
+// Se llama solo cuando el alumno prende el interruptor: ahí es cuando se le pide el permiso.
+export async function pedirPermiso(): Promise<EstadoRecordatorios> {
+  if (!hayNotificaciones()) return 'no-disponible';
+  try {
+    const permiso = await LocalNotifications.requestPermissions();
+    return permiso.display === 'granted' ? 'listo' : 'sin-permiso';
   } catch {
-    return { ...PREFERENCIAS_INICIALES };
+    return 'error';
   }
 }
 
-export function guardarPreferenciasRecordatorios(preferencias: PreferenciasRecordatorios): boolean {
-  try {
-    localStorage.setItem(
-      CLAVE_PREFERENCIAS,
-      JSON.stringify({
-        activo: preferencias.activo === true,
-        minutosAntes: esMinutoPermitido(preferencias.minutosAntes)
-          ? preferencias.minutosAntes
-          : PREFERENCIAS_INICIALES.minutosAntes,
-      }),
-    );
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-export function publicarPreferenciasRecordatorios() {
-  window.dispatchEvent(new Event(EVENTO_PREFERENCIAS_RECORDATORIOS));
-}
-
-export function leerUltimoEstadoRecordatorios(): EstadoPersistidoRecordatorios | null {
-  try {
-    const estado = localStorage.getItem(CLAVE_ULTIMO_ESTADO);
-    return estado === 'sin-permiso' || estado === 'no-disponible' || estado === 'error'
-      ? estado
-      : null;
-  } catch {
-    return null;
-  }
-}
-
-export function publicarEstadoRecordatorios(resultado: ResultadoRecordatorios) {
-  try {
-    if (resultado.estado === 'listo') localStorage.removeItem(CLAVE_ULTIMO_ESTADO);
-    else localStorage.setItem(CLAVE_ULTIMO_ESTADO, resultado.estado);
-  } catch {
-    // El estado visual sigue funcionando aunque el navegador no permita guardarlo.
-  }
-  window.dispatchEvent(new CustomEvent<ResultadoRecordatorios>(EVENTO_ESTADO_RECORDATORIOS, {
-    detail: resultado,
-  }));
-}
-
-function resultadoError(error: unknown, mensaje: string): ResultadoRecordatorios {
-  const detalle = error instanceof Error && error.message ? ` ${error.message}` : '';
-  return { estado: 'error', mensaje: `${mensaje}${detalle}` };
-}
-
-export async function solicitarPermisoRecordatorios(): Promise<ResultadoRecordatorios> {
-  if (!Capacitor.isNativePlatform()) {
-    return {
-      estado: 'no-disponible',
-      mensaje: 'Los recordatorios locales solo funcionan en la aplicación instalada en el teléfono.',
-    };
-  }
-
-  try {
-    const actual = await LocalNotifications.checkPermissions();
-    if (actual.display === 'granted') return { estado: 'listo' };
-
-    const solicitado = await LocalNotifications.requestPermissions();
-    return solicitado.display === 'granted'
-      ? { estado: 'listo' }
-      : {
-          estado: 'sin-permiso',
-          mensaje: 'No se autorizó el envío de notificaciones.',
-        };
-  } catch (error) {
-    return resultadoError(error, 'No se pudo solicitar el permiso de notificaciones.');
-  }
-}
-
-export async function comprobarPermisoRecordatorios(): Promise<ResultadoRecordatorios> {
-  if (!Capacitor.isNativePlatform()) {
-    return {
-      estado: 'no-disponible',
-      mensaje: 'Los recordatorios locales solo funcionan en la aplicación instalada en el teléfono.',
-    };
-  }
-
+// Revisa sin preguntar, por si el alumno quitó el permiso desde los ajustes del teléfono.
+export async function revisarPermiso(): Promise<EstadoRecordatorios> {
+  if (!hayNotificaciones()) return 'no-disponible';
   try {
     const permiso = await LocalNotifications.checkPermissions();
-    return permiso.display === 'granted'
-      ? { estado: 'listo' }
-      : {
-          estado: 'sin-permiso',
-          mensaje: 'El teléfono no permite mostrar notificaciones para esta aplicación.',
-        };
-  } catch (error) {
-    return resultadoError(error, 'No se pudo comprobar el permiso de notificaciones.');
+    return permiso.display === 'granted' ? 'listo' : 'sin-permiso';
+  } catch {
+    return 'error';
   }
 }
 
-// Las operaciones de agenda se serializan para que apagar el interruptor o cerrar
-// sesión siempre cancele lo que haya terminado de programarse antes.
-let colaNotificaciones: Promise<void> = Promise.resolve();
-
-function encolar<T>(operacion: () => Promise<T>): Promise<T> {
-  const resultado = colaNotificaciones.then(operacion, operacion);
-  colaNotificaciones = resultado.then(() => undefined, () => undefined);
-  return resultado;
-}
-
-async function cancelarPendientes() {
-  const pendientes = await LocalNotifications.getPending();
-  if (pendientes.notifications.length === 0) return;
-
-  await LocalNotifications.cancel({
-    notifications: pendientes.notifications.map(({ id }) => ({ id })),
-  });
-}
-
-function horarioDelRecordatorio(dia: Weekday, minutoInicio: number, minutosAntes: number) {
-  let diaIndice = dia - 1; // Weekday usa domingo = 1 y sábado = 7.
-  let minuto = minutoInicio - minutosAntes;
-
-  while (minuto < 0) {
-    minuto += 24 * 60;
-    diaIndice = (diaIndice + 6) % 7;
-  }
-  while (minuto >= 24 * 60) {
-    minuto -= 24 * 60;
-    diaIndice = (diaIndice + 1) % 7;
-  }
-
-  return {
-    weekday: (diaIndice + 1) as Weekday,
-    hour: Math.floor(minuto / 60),
-    minute: minuto % 60,
-  };
-}
-
-export function sincronizarRecordatorios(
-  renglones: RenglonDeHorario[],
-  minutosAntes: PreferenciasRecordatorios['minutosAntes'],
-): Promise<ResultadoRecordatorios> {
-  if (!Capacitor.isNativePlatform()) {
-    return Promise.resolve({
-      estado: 'no-disponible',
-      mensaje: 'Los recordatorios locales solo funcionan en la aplicación instalada en el teléfono.',
-    });
-  }
-
-  return encolar(async () => {
-    try {
-      const permiso = await LocalNotifications.checkPermissions();
-      if (permiso.display !== 'granted') {
-        return {
-          estado: 'sin-permiso',
-          mensaje: 'El teléfono no permite mostrar notificaciones para esta aplicación.',
-        };
-      }
-
-      await cancelarPendientes();
-
-      const notificaciones = renglones.flatMap((renglon, indice) => {
-        const dia = DIA_A_WEEKDAY[renglon.diaSemana];
-        if (dia === undefined || !Number.isInteger(renglon.minutoInicio)) return [];
-
-        const horario = horarioDelRecordatorio(dia, renglon.minutoInicio, minutosAntes);
-        return [{
-          id: 50000 + indice,
-          title: `${renglon.materiaNombre} en ${minutosAntes} min`,
-          body: `Grupo: ${renglon.grupoClave} · Docente: ${renglon.maestroNombre}`,
-          schedule: {
-            on: {
-              weekday: horario.weekday,
-              hour: horario.hour,
-              minute: horario.minute,
-            },
-            allowWhileIdle: true,
-          },
-        }];
-      });
-
-      if (notificaciones.length > 0) {
-        await LocalNotifications.schedule({ notifications: notificaciones });
-      }
-      return { estado: 'listo' };
-    } catch (error) {
-      return resultadoError(error, 'No se pudieron programar los recordatorios.');
+export async function cancelarRecordatorios() {
+  if (!hayNotificaciones()) return;
+  try {
+    const pendientes = await LocalNotifications.getPending();
+    if (pendientes.notifications.length > 0) {
+      await LocalNotifications.cancel({ notifications: pendientes.notifications });
     }
-  });
+  } catch {
+    // Si no se pudieron cancelar no hay nada más que hacer; la app sigue normal.
+  }
 }
 
-export function enviarRecordatorioDePrueba(): Promise<ResultadoRecordatorios> {
-  if (!Capacitor.isNativePlatform()) {
-    return Promise.resolve({
-      estado: 'no-disponible',
-      mensaje: 'Los recordatorios locales solo funcionan en la aplicación instalada en el teléfono.',
-    });
-  }
+// Borra los recordatorios que había y programa uno por clase, cada semana,
+// "minutosAntes" antes de que empiece.
+export async function programarRecordatorios(renglones: RenglonDeHorario[], minutosAntes: number): Promise<EstadoRecordatorios> {
+  const permiso = await revisarPermiso();
+  if (permiso !== 'listo') return permiso;
 
-  return encolar(async () => {
-    try {
-      const permiso = await LocalNotifications.checkPermissions();
-      if (permiso.display !== 'granted') {
-        return {
-          estado: 'sin-permiso',
-          mensaje: 'El teléfono no permite mostrar notificaciones para esta aplicación.',
-        };
+  try {
+    await cancelarRecordatorios();
+
+    const notificaciones = [];
+    for (let i = 0; i < renglones.length; i++) {
+      const clase = renglones[i];
+      let dia = DIA_DEL_PLUGIN[clase.diaSemana];
+      let minuto = clase.minutoInicio - minutosAntes;
+      // Una clase a las 00:05 con aviso de 10 minutos se avisa el día anterior.
+      if (minuto < 0) {
+        minuto += 24 * 60;
+        dia = dia === Weekday.Sunday ? Weekday.Saturday : dia - 1;
       }
 
-      await LocalNotifications.schedule({
-        notifications: [{
-          id: 900000,
+      notificaciones.push({
+        id: i + 1,
+        title: `${clase.materiaNombre} en ${minutosAntes} min`,
+        body: `Grupo ${clase.grupoClave} · ${clase.maestroNombre}`,
+        schedule: { on: { weekday: dia, hour: Math.floor(minuto / 60), minute: minuto % 60 }, allowWhileIdle: true },
+      });
+    }
+
+    if (notificaciones.length > 0) {
+      await LocalNotifications.schedule({ notifications: notificaciones });
+    }
+    return 'listo';
+  } catch {
+    return 'error';
+  }
+}
+
+// El botón "Probar recordatorio": uno que llega a los 5 segundos.
+export async function probarRecordatorio(): Promise<EstadoRecordatorios> {
+  const permiso = await revisarPermiso();
+  if (permiso !== 'listo') return permiso;
+
+  try {
+    await LocalNotifications.schedule({
+      notifications: [
+        {
+          id: 999,
           title: 'Recordatorio de prueba',
-          body: 'Las notificaciones de la aplicación están activas.',
+          body: 'Así te vamos a avisar antes de cada clase.',
           schedule: { at: new Date(Date.now() + 5000), allowWhileIdle: true },
-        }],
-      });
-      return { estado: 'listo' };
-    } catch (error) {
-      return resultadoError(error, 'No se pudo programar el recordatorio de prueba.');
-    }
-  });
-}
-
-export function cancelarRecordatorios(): Promise<ResultadoRecordatorios> {
-  if (!Capacitor.isNativePlatform()) return Promise.resolve({ estado: 'listo' });
-
-  return encolar(async () => {
-    try {
-      await cancelarPendientes();
-      return { estado: 'listo' };
-    } catch (error) {
-      return resultadoError(error, 'No se pudieron cancelar los recordatorios.');
-    }
-  });
+        },
+      ],
+    });
+    return 'listo';
+  } catch {
+    return 'error';
+  }
 }

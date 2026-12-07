@@ -1,91 +1,33 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { useHorario } from '../horario/useHorario';
 import { useSesion } from '../sesion/SesionContext';
-import {
-  cancelarRecordatorios,
-  EVENTO_PREFERENCIAS_RECORDATORIOS,
-  guardarPreferenciasRecordatorios,
-  leerPreferenciasRecordatorios,
-  publicarEstadoRecordatorios,
-  publicarPreferenciasRecordatorios,
-  sincronizarRecordatorios,
-  type PreferenciasRecordatorios,
-} from './servicio';
+import { cancelarRecordatorios, guardarPreferencias, leerPreferencias, programarRecordatorios } from './servicio';
 
+// Va en App.tsx y no se ve. Al abrir la app con sesión y los recordatorios prendidos,
+// los vuelve a programar con el horario de ese momento (por si se inscribió o dio de baja
+// una materia). Cuando ya no hay sesión, los cancela.
 export default function GestorRecordatorios() {
   const { usuario } = useSesion();
-  const [preferencias, setPreferencias] = useState(leerPreferenciasRecordatorios);
 
   useEffect(() => {
-    const actualizar = () => setPreferencias(leerPreferenciasRecordatorios());
-    window.addEventListener(EVENTO_PREFERENCIAS_RECORDATORIOS, actualizar);
-    return () => window.removeEventListener(EVENTO_PREFERENCIAS_RECORDATORIOS, actualizar);
-  }, []);
+    if (!usuario) cancelarRecordatorios();
+  }, [usuario]);
 
-  useEffect(() => {
-    if (usuario && preferencias.activo) return;
-
-    void cancelarRecordatorios().then((resultado) => {
-      if (resultado.estado === 'error') publicarEstadoRecordatorios(resultado);
-    });
-  }, [usuario, preferencias.activo]);
-
-  if (!usuario || !preferencias.activo) return null;
-
-  return <Planificador preferencias={preferencias} />;
+  if (!usuario || !leerPreferencias().activo) return null;
+  return <Reprogramar />;
 }
 
-function Planificador({ preferencias }: { preferencias: PreferenciasRecordatorios }) {
-  const { renglones, cargando, error, recargar } = useHorario();
-
-  useEffect(() => {
-    let recargaPendiente: number | undefined;
-    const alVolver = () => {
-      if (document.visibilityState !== 'visible' || recargaPendiente !== undefined) return;
-      // Android puede emitir visibilitychange y focus al reanudar; agrúpalos en una consulta.
-      recargaPendiente = window.setTimeout(() => {
-        recargaPendiente = undefined;
-        recargar();
-      }, 250);
-    };
-    document.addEventListener('visibilitychange', alVolver);
-    window.addEventListener('focus', alVolver);
-    return () => {
-      if (recargaPendiente !== undefined) window.clearTimeout(recargaPendiente);
-      document.removeEventListener('visibilitychange', alVolver);
-      window.removeEventListener('focus', alVolver);
-    };
-  }, [recargar]);
+function Reprogramar() {
+  const { renglones, cargando, error } = useHorario();
 
   useEffect(() => {
     if (cargando || error) return;
-
-    let vigente = true;
-    void sincronizarRecordatorios(renglones, preferencias.minutosAntes).then((resultado) => {
-      if (!vigente) return;
-      publicarEstadoRecordatorios(resultado);
-
-      if (resultado.estado === 'sin-permiso' || resultado.estado === 'no-disponible') {
-        const preferenciasApagadas = { ...preferencias, activo: false };
-        if (guardarPreferenciasRecordatorios(preferenciasApagadas)) {
-          publicarPreferenciasRecordatorios();
-        }
-      }
+    const preferencias = leerPreferencias();
+    programarRecordatorios(renglones, preferencias.minutosAntes).then((estado) => {
+      // Si quitó el permiso desde el teléfono, se apaga el interruptor y Ajustes lo explica.
+      if (estado === 'sin-permiso') guardarPreferencias({ ...preferencias, activo: false });
     });
-
-    return () => {
-      vigente = false;
-    };
-  }, [renglones, cargando, error, preferencias]);
-
-  useEffect(() => {
-    if (error) {
-      publicarEstadoRecordatorios({
-        estado: 'error',
-        mensaje: 'No se pudo actualizar el horario. La app mostrará la siguiente clase en Mi día cuando el servicio responda.',
-      });
-    }
-  }, [error]);
+  }, [renglones, cargando, error]);
 
   return null;
 }
