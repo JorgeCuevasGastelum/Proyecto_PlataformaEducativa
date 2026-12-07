@@ -28,6 +28,7 @@ import {
   programarRecordatorios,
   revisarPermiso,
   type EstadoRecordatorios,
+  type Preferencias,
 } from '../recordatorios/servicio';
 import { useSesion } from '../sesion/SesionContext';
 
@@ -48,7 +49,7 @@ export default function Ajustes() {
   const [problema, setProblema] = useState<EstadoRecordatorios | null>(null);
   const [ocupado, setOcupado] = useState(false);
 
-  function cambiarPreferencias(nuevas: typeof preferencias) {
+  function cambiarPreferencias(nuevas: Preferencias) {
     guardarPreferencias(nuevas);
     setPreferencias(nuevas);
   }

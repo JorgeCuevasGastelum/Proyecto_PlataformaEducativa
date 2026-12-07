@@ -38,8 +38,6 @@ export function ProveedorSesion({ children }: { children: ReactNode }) {
   function salir() {
     localStorage.removeItem('token');
     localStorage.removeItem('usuario');
-    // Avisa a quien tenga algo ligado a la sesión (por ejemplo, los recordatorios).
-    window.dispatchEvent(new Event('sesion-cerrada'));
     setUsuario(null);
   }
 
